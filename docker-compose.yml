@@ -1,0 +1,11 @@
+services:
+  toooons:
+    build: .
+    image: toooons:latest
+    container_name: toooons
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # nur lokal erreichbar – davor steht der Reverse Proxy (Caddy/nginx)
+      - "127.0.0.1:8080:8080"

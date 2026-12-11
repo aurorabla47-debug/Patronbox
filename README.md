@@ -164,3 +164,6 @@ npm run build && npm start
 
 Das Projekt ist eine Next.js-App (App Router) und wird als Server-App über das
 `Dockerfile` veröffentlicht; der Server liest `PORT` (Standard 8080).
+
+Auf einem eigenen Server (Hetzner) läuft sie als Container – Schritt für Schritt
+in [DEPLOY.md](DEPLOY.md), mit `docker-compose.yml` und `.env.example` daneben.
