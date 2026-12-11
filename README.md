@@ -1,4 +1,4 @@
-# Patronbox
+# toooons
 
 Eine private Dropbox für Bilder und Videos: du lädst hoch, bekommst einen
 geheimen Link und schickst ihn an deine zahlenden Patreon-Mitglieder.
@@ -10,6 +10,12 @@ geheimen Link und schickst ihn an deine zahlenden Patreon-Mitglieder.
 - **Zugang: 1 Monat.** Jedes Album ist einen Monat lang abrufbar; im Editor
   verlängerst du ihn mit „+ 1 Monat“, und ein neu erzeugter Link beginnt
   ebenfalls einen frischen Monat.
+- **Pakete:** Ein Paket bündelt mehrere Alben unter einem Link
+  (`/p/<token>`) – gedacht pro Abo-Stufe, z. B. „Gold – alle Alben“. Deine
+  Mitglieder wechseln im Paket oben zwischen den Alben, ohne weitere Links.
+- **Stufen:** Jedes Album kann eine Patreon-Stufe tragen (z. B. „Silber“,
+  „Gold“). Sichtbar ist das nur für dich – es hilft, den richtigen Link an die
+  richtige Stufe zu schicken. Bezahlt wird bei Patreon, die App prüft nichts.
 - **Dateien liegen privat** in deinem eigenen Cloudflare-R2-Bucket. Ausgeliefert
   wird nur über kurzlebige signierte Links (24 h), nie über einen offenen Bucket.
 - **Uploads laufen direkt vom Browser zu R2**, der Server sieht die Datei nicht –
@@ -31,9 +37,10 @@ Demo von selbst.
 1. Auf [dash.cloudflare.com](https://dash.cloudflare.com) anmelden und **R2
    Object Storage** öffnen (einmalig aktivieren, Zahlungsart hinterlegen –
    die 10 GB im Monat sind kostenlos).
-2. **Create bucket** – Name z. B. `patronbox`, Region egal.
+2. **Create bucket** – Name `aurorabbb`, Region egal.
 3. Bucket öffnen → **Settings → CORS Policy → Edit** und das hier einfügen,
-   damit der Browser direkt hochladen darf:
+   damit der Browser direkt hochladen darf – oder unter `/einrichten` einfach
+   **„CORS setzen“** drücken (macht dasselbe über die API):
 
 ```json
 [
@@ -55,16 +62,16 @@ Demo von selbst.
 
 ### 2. Schlüssel in der App eintragen
 
-In den Project Details unter **API Keys** ausfüllen:
+In den Project Details unter **API Keys** ausfüllen – Konto und Bucket
+(`aurorabbb`) stehen schon in `lib/r2.ts`, es fehlen nur die Token-Schlüssel:
 
 | Schlüssel | Wert |
 | --- | --- |
-| `R2_ACCOUNT_ID` | Account ID aus dem R2-Dashboard |
 | `R2_ACCESS_KEY_ID` | Access Key ID des API-Tokens |
 | `R2_SECRET_ACCESS_KEY` | Secret Access Key des API-Tokens |
-| `R2_BUCKET` | Bucket-Name, z. B. `patronbox` |
 | `OWNER_PASSWORD` | dein Anmeldepasswort – solange leer gilt vorläufig `12345` |
 | `CREATOR_NAME` | optional: dein Name für die Gäste-Seite |
+| `PUBLIC_BASE_URL` | optional: eigene Adresse für die Freigabe-Links |
 
 Danach **Run** (Vorschau) oder **Publish** (öffentlicher Link) – die
 Schlüssel kommen mit dem nächsten Veröffentlichen an.
@@ -79,44 +86,69 @@ Die Datenbank (Albums, Titel, Passwort-Hashes) liegt als kleine JSON-Datei
 
 ## So arbeitest du damit
 
-1. Album anlegen (Titel, optional Passwort) – der Zugang läuft 1 Monat.
-2. Kategorien anlegen, um Bilder und Videos zu sortieren (z. B. „Portraits“,
+1. Alben anlegen (Titel, optional Passwort, Stufe) – der Zugang läuft 1 Monat.
+2. Im Dashboard unter **Pakete** ein Paket für jede Abo-Stufe anlegen und die
+   passenden Alben anklicken („Alben wählen“). Ein Paket-Link genügt für alle
+   Alben darin.
+3. Kategorien anlegen, um Bilder und Videos zu sortieren (z. B. „Portraits“,
    „Landschaft“). Neue Uploads landen in der gerade gewählten Kategorie, und
    jede Datei lässt sich über das Menü an ihrer Kachel umsortieren.
-3. Bilder und Videos hochladen.
-4. „Link kopieren“ und den Link in deinem Patreon-Post oder per
-   Direktnachricht an zahlende Mitglieder schicken – die Mitglieder sehen die
-   Kategorien als eigene Abschnitte mit Überschrift.
+4. Bilder und Videos hochladen – in den Alben.
+5. „Link kopieren“ und den Link in deinem Patreon-Post oder per
+   Direktnachricht an zahlende Mitglieder schicken – beim Paket sehen sie alle
+   Alben, in den Alben die Kategorien als Abschnitte mit Überschrift.
 5. Bei Bedarf: Link neu erzeugen (alter Link wird ungültig), Passwort setzen,
    Downloads abschalten oder das Album löschen.
 
-## Eigene Domain: toooons.org
+## Trinkgeld über PayPal
 
-Die Seite läuft zunächst unter der Adresse, die beim Veröffentlichen entsteht.
-Damit sie und die Freigabe-Links unter **toooons.org** erscheinen, muss die
-Domain auf das Ziel zeigen, unter dem die Seite veröffentlicht ist (bei
-Cloudflare DNS ein CNAME-Eintrag für `@` und `www` auf dieses Ziel). Danach unter
-*API Keys* eintragen:
+Jedes Album kann unter seiner Galerie einen Trinkgeld-Block zeigen: „3 €“, „5 €“,
+„10 €“ und „Anderer Betrag“. Er führt direkt zu deinem PayPal.Me-Link – es läuft
+kein Geld und kein Schlüssel über die App, du brauchst keine PayPal-API.
+
+1. In deinem PayPal-Konto **PayPal.Me** einrichten (Profil → „Geld anfordern“ /
+   „paypal.me“) – du bekommst eine Adresse wie `paypal.me/toooons`.
+2. Unter *API Keys* eintragen:
 
 | Schlüssel | Wert |
 | --- | --- |
-| `PUBLIC_BASE_URL` | `https://toooons.org` |
+| `TIP_URL` | `https://paypal.me/toooons` |
 
-Dann tragen kopierte Freigabe-Links sofort `https://toooons.org/s/…`. Bleibt der
-Eintrag leer, nehmen die Links automatisch die Adresse, unter der die Seite
-gerade geöffnet ist – deshalb erst eintragen, wenn die Domain wirklich
-erreichbar ist.
+3. Im Album-Editor lässt sich der Block pro Album mit „Trinkgeld über PayPal
+   anbieten“ aus- und einschalten.
+
+Der Betrag wird als Pfad angehängt (`…/5`), die Währung ist die deines
+PayPal-Kontos. Ohne `TIP_URL` erscheint der Block in keinem Album.
+
+## Eigene Domain: toooons.org
+
+Freigabe-Links zeigen standardmäßig auf **https://toooons.org** (in
+`lib/base.ts` hinterlegt). Damit sie auch wirklich öffnen, muss die Domain auf
+das Ziel zeigen, unter dem die Seite veröffentlicht ist – bei Cloudflare DNS ein
+CNAME-Eintrag für `@` und `www` auf dieses Ziel.
+
+Wer eine andere Adresse will, trägt sie unter *API Keys* ein:
+
+| Schlüssel | Wert |
+| --- | --- |
+| `PUBLIC_BASE_URL` | z. B. `https://toooons.org` |
+
+Damit Links zum Testen auf der Vorschau-Adresse bleiben, lässt sich dort
+vorübergehend `PUBLIC_BASE_URL` auf die Vorschau-Adresse setzen.
 
 ## Sicherheit – kurz
 
-- Links sind 24 Zeichen Zufall (`randomBytes(18)`), nicht erratbar.
+- Links sind 18 Byte Zufall (`randomBytes(18).toString('base64url')`, 24 Zeichen,
+  144 Bit) – nicht erratbar und nicht ableitbar, auch nicht aus Titel oder Stufe.
 - Passwörter werden mit `scrypt` und eigenem Salt gespeichert, nie im Klartext.
 - Nach Passworteingabe bekommt der Browser ein HTTP-only-Cookie, das nur für
-  dieses eine Album gilt.
+  dieses eine Album bzw. Paket gilt.
 - Anmelde- und Passwortversuche sind gebremst (Rate Limit).
+- Freigabe-Seiten senden `noindex`, `no-referrer` und `Cache-Control: no-store`
+  (`next.config.mjs`, `app/layout.tsx`) – Suchmaschinen und fremde Seiten erfahren
+  weder Adresse noch Inhalt.
 - Media-Links sind nach 24 h abgelaufen; wer den Link weitergibt, verliert
   nichts dauerhaft – „Link neu erzeugen“ macht alte Verweise wertlos.
-- Suchmaschinen sind ausgeschlossen (`noindex`).
 
 Das ist ein Zugangsschutz über geheime Links und Passwörter, keine
 Patreon-Anmeldung. Wenn du echte Patreon-Mitgliedschaften prüfen willst, lässt

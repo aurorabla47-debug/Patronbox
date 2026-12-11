@@ -9,7 +9,7 @@ export default function Notice({
 }) {
   return (
     <div className="notice">
-      <div className="eyebrow">{tone === 'warn' ? 'Hinweis' : 'Patronbox'}</div>
+      <div className="eyebrow">{tone === 'warn' ? 'Hinweis' : 'toooons'}</div>
       <h1>{title}</h1>
       {children}
     </div>

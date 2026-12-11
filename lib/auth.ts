@@ -5,7 +5,7 @@ import {
   timingSafeEqual,
 } from 'crypto'
 import { cookies } from 'next/headers'
-import type { Album } from './types'
+import type { Album, Package } from './types'
 
 const OWNER_COOKIE = 'pb_owner'
 const OWNER_MAX_AGE = 60 * 60 * 24 * 30
@@ -24,7 +24,7 @@ export function usesFallbackPassword(): boolean {
 }
 
 function secret(): string {
-  return process.env.SESSION_SECRET || `patronbox:${ownerPassword()}`
+  return process.env.SESSION_SECRET || `toooons:${ownerPassword()}`
 }
 
 function hmac(value: string): string {
@@ -102,6 +102,27 @@ export const albumCookie = {
 
 export function newToken(bytes = 18): string {
   return randomBytes(bytes).toString('base64url')
+}
+
+function packageCookieName(packageId: string): string {
+  return `pb_p_${packageId}`
+}
+
+function packageAccessValue(pkg: Pick<Package, 'id' | 'shareToken'>): string {
+  return hmac(`paket:${pkg.id}:${pkg.shareToken}`)
+}
+
+export function hasPackageAccess(
+  pkg: Pick<Package, 'id' | 'shareToken'>,
+): boolean {
+  const value = cookies().get(packageCookieName(pkg.id))?.value
+  return Boolean(value) && value === packageAccessValue(pkg)
+}
+
+export const packageCookie = {
+  name: packageCookieName,
+  options: albumCookie.options,
+  value: packageAccessValue,
 }
 
 export function newId(): string {

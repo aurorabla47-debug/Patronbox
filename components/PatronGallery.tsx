@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
+import PatronGalleryTip from '@/components/TipBox'
 import { formatBytes, formatDate } from '@/lib/format'
 import type { PublicItem } from '@/lib/types'
 
@@ -14,6 +15,8 @@ export default function PatronGallery({
   items,
   allowDownload,
   expiresAt,
+  tipBase = null,
+  compact = false,
 }: {
   creator: string
   title: string
@@ -21,9 +24,13 @@ export default function PatronGallery({
   items: PublicItem[]
   allowDownload: boolean
   expiresAt: string | null
+  tipBase?: string | null
+  compact?: boolean
 }) {
   const [open, setOpen] = useState<number | null>(null)
-  const touchStart = useRef<number | null>(null)
+  const slidesRef = useRef<HTMLDivElement>(null)
+  const startX = useRef<number | null>(null)
+  const movedX = useRef(0)
 
   function step(delta: number) {
     setOpen((value) =>
@@ -32,13 +39,29 @@ export default function PatronGallery({
   }
 
   function onTouchStart(event: TouchEvent<HTMLDivElement>) {
-    touchStart.current = event.touches[0]?.clientX ?? null
+    startX.current = event.touches[0]?.clientX ?? null
+    movedX.current = 0
+    if (slidesRef.current) slidesRef.current.style.transition = 'none'
   }
 
-  function onTouchEnd(event: TouchEvent<HTMLDivElement>) {
-    if (touchStart.current === null) return
-    const delta = (event.changedTouches[0]?.clientX ?? 0) - touchStart.current
-    touchStart.current = null
+  function onTouchMove(event: TouchEvent<HTMLDivElement>) {
+    if (startX.current === null) return
+    const delta = (event.touches[0]?.clientX ?? 0) - startX.current
+    movedX.current = delta
+    if (slidesRef.current) {
+      slidesRef.current.style.transform = `translate3d(${delta * 0.7}px, 0, 0)`
+    }
+  }
+
+  function onTouchEnd() {
+    const delta = movedX.current
+    const slides = slidesRef.current
+    startX.current = null
+    movedX.current = 0
+    if (slides) {
+      slides.style.transition = 'transform 0.22s ease'
+      slides.style.transform = 'translate3d(0, 0, 0)'
+    }
     if (Math.abs(delta) > 48) step(delta < 0 ? 1 : -1)
   }
 
@@ -65,38 +88,45 @@ export default function PatronGallery({
   const images = items.filter((item) => item.kind === 'image').length
   const videos = items.length - images
   const current = open === null ? null : items[open]
-  const initial = creator.trim().charAt(0).toUpperCase() || 'P'
 
   return (
     <>
-      <header className="hero">
-        <div className="hero-top">
-          <span className="avatar" aria-hidden="true">
-            {initial}
-          </span>
-          <span className="eyebrow">Für Unterstützer · {creator}</span>
-        </div>
-        <h1 className="hero-title">{title}</h1>
-        {description ? <p className="lede">{description}</p> : null}
-        <div className="hero-meta">
-          <span className="badge">
-            {images} {images === 1 ? 'Bild' : 'Bilder'}
-          </span>
-          {videos > 0 ? (
+      {compact ? null : (
+        <header className="hero">
+          <div className="hero-head">
+            <h1 className="hero-title">{title}</h1>
+            {tipBase ? (
+              <a
+                className="tip-button"
+                href={tipBase}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Trinkgeld
+              </a>
+            ) : null}
+          </div>
+          {description ? <p className="lede">{description}</p> : null}
+          <div className="hero-meta">
             <span className="badge">
-              {videos} {videos === 1 ? 'Video' : 'Videos'}
+              {images} {images === 1 ? 'Bild' : 'Bilder'}
             </span>
-          ) : null}
-          <span className="badge">
-            {allowDownload ? 'Download erlaubt' : 'Nur ansehen'}
-          </span>
-          <span className="badge">
-            {expiresAt
-              ? `Zugang bis ${formatDate(expiresAt)}`
-              : 'Ohne Ablaufdatum'}
-          </span>
-        </div>
-      </header>
+            {videos > 0 ? (
+              <span className="badge">
+                {videos} {videos === 1 ? 'Video' : 'Videos'}
+              </span>
+            ) : null}
+            <span className="badge">
+              {allowDownload ? 'Download erlaubt' : 'Nur ansehen'}
+            </span>
+            <span className="badge">
+              {expiresAt
+                ? `Zugang bis ${formatDate(expiresAt)}`
+                : 'Ohne Ablaufdatum'}
+            </span>
+          </div>
+        </header>
+      )}
 
       {items.length === 0 ? (
         <div className="card">
@@ -121,16 +151,13 @@ export default function PatronGallery({
                   key={item.id}
                   type="button"
                   onClick={() => setOpen(index)}
-                  aria-label={item.name}
+                  aria-label={`${title}: ${
+                    item.kind === 'video' ? 'Video' : 'Bild'
+                  } ${index + 1} öffnen`}
                 >
                   {item.kind === 'image' ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={item.url}
-                      alt={item.name}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    <img src={item.url} alt="" loading="lazy" decoding="async" />
                   ) : (
                     <span className="video-frame">
                       <video
@@ -152,14 +179,18 @@ export default function PatronGallery({
         ))
       )}
 
-      <p className="footer-note">
-        Privater Link für {creator}. Bitte nicht öffentlich teilen.
-      </p>
+      {tipBase ? <PatronGalleryTip base={tipBase} creator={creator} /> : null}
+
+      {compact ? null : (
+        <p className="footer-note">
+          Privater Link für {creator}. Bitte nicht öffentlich teilen.
+        </p>
+      )}
 
       {current ? (
         <div className="lightbox" role="dialog" aria-modal="true">
           <div className="lightbox-head">
-            <span className="lightbox-name">{current.name}</span>
+            <span className="lightbox-name">{title}</span>
             <span className="lightbox-count">
               {typeof open === 'number' ? open + 1 : 1} / {items.length}
             </span>
@@ -176,15 +207,41 @@ export default function PatronGallery({
           <div
             className="lightbox-stage"
             onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
+            onTouchCancel={onTouchEnd}
+            onClick={(event) => {
+              const target = event.target as HTMLElement
+              if (target.closest('img, video')) return
+              setOpen(null)
+            }}
           >
-            {current.kind === 'image' ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={current.url} alt={current.name} />
-            ) : (
-              <video src={current.url} controls playsInline autoPlay />
-            )}
+            <div className="lightbox-slides" ref={slidesRef}>
+              {current.kind === 'image' ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img key={current.id} src={current.url} alt="" />
+              ) : (
+                <video
+                  key={current.id}
+                  src={current.url}
+                  controls
+                  playsInline
+                  autoPlay
+                />
+              )}
+            </div>
           </div>
+
+          {typeof open === 'number' && items.length > 1 ? (
+            <div className="lightbox-preload" aria-hidden="true">
+              {[items[(open + 1) % items.length], items[(open - 1 + items.length) % items.length]]
+                .filter((item) => item && item.kind === 'image')
+                .map((item, index) => (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img key={`${item.id}-${index}`} src={item.url} alt="" />
+                ))}
+            </div>
+          ) : null}
 
           <div className="lightbox-foot">
             {items.length > 1 ? (

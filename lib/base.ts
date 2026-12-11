@@ -1,18 +1,20 @@
 import { headers } from 'next/headers'
 
-/**
- * Adresse, unter der die Freigabe-Links stehen. Standard ist die aktuelle
- * Adresse der Seite; mit PUBLIC_BASE_URL lässt sich später toooons.org setzen,
- * sobald die Seite dort erreichbar ist.
- */
+/** Öffentliche Adresse der App. Die Freigabe-Links zeigen hierher. */
+const PUBLIC_DOMAIN = 'https://toooons.org'
+
 export function publicBaseUrl(): string {
   const configured = process.env.PUBLIC_BASE_URL?.trim()
   if (configured) return configured.replace(/\/+$/, '')
+
   const values = headers()
   const host =
     values.get('x-forwarded-host') ?? values.get('host') ?? 'localhost:3000'
-  const proto =
-    values.get('x-forwarded-proto') ??
-    (host.startsWith('localhost') ? 'http' : 'https')
-  return `${proto}://${host}`
+
+  // Schon auf der eigenen Domain? Dann genau diese Adresse nehmen.
+  if (host.endsWith('toooons.org')) {
+    const proto = values.get('x-forwarded-proto') ?? 'https'
+    return `${proto}://${host}`
+  }
+  return PUBLIC_DOMAIN
 }

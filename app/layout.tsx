@@ -2,9 +2,20 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Patronbox',
+  title: 'toooons',
   description: 'Private Galerie für zahlende Unterstützer.',
-  robots: { index: false, follow: false, nocache: true },
+  referrer: 'no-referrer',
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    noimageindex: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
   icons: {
     icon: '/favicon.png',
     apple: '/apple-touch-icon.png',

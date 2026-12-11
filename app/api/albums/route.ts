@@ -57,18 +57,34 @@ export async function POST(req: Request) {
     id: newId(),
     title,
     description,
+    tier:
+      typeof body.tier === 'string' && body.tier.trim()
+        ? body.tier.trim().slice(0, 30)
+        : null,
     createdAt: new Date().toISOString(),
     shareToken: newToken(),
     passwordHash: password ? hashPassword(password) : null,
     expiresAt: normalizeExpiry(body.expiresAt) ?? oneMonthFromNow(),
     allowDownload: body.allowDownload === true,
+    tipEnabled: body.tipEnabled !== false,
     categories: [],
     items: [],
   }
 
-  await updateDb((db) => {
-    db.albums.push(album)
-  })
+  try {
+    await updateDb((db) => {
+      db.albums.push(album)
+    })
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: `Datenbank konnte nicht geschrieben werden: ${
+          error instanceof Error ? error.message : 'Unbekannter Fehler'
+        }`,
+      },
+      { status: 502 },
+    )
+  }
 
   return NextResponse.json({ id: album.id, shareToken: album.shareToken })
 }

@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server'
-import { albumCookie, verifyPassword } from '@/lib/auth'
+import {
+  albumCookie,
+  packageCookie,
+  verifyPassword,
+} from '@/lib/auth'
 import { findAlbumByToken, isExpired } from '@/lib/db'
 import { rateLimit } from '@/lib/ratelimit'
 import { loadDb } from '@/lib/store'
 
 export const dynamic = 'force-dynamic'
 
+/** Gilt für Alben-Links und für Paket-Links. */
 export async function POST(
   req: Request,
   { params }: { params: { token: string } },
@@ -23,27 +28,60 @@ export async function POST(
   } catch {
     body = {}
   }
+  const password = typeof body.password === 'string' ? body.password : ''
 
   const db = await loadDb()
-  const album = findAlbumByToken(db, params.token)
-  if (!album) {
-    return NextResponse.json({ error: 'Dieser Link ist ungültig.' }, { status: 404 })
-  }
-  if (isExpired(album)) {
-    return NextResponse.json({ error: 'Dieser Link ist abgelaufen.' }, { status: 410 })
+  const found = findAlbumByToken(db, params.token)
+  if (found) {
+    if (isExpired(found)) {
+      return NextResponse.json(
+        { error: 'Dieser Link ist abgelaufen.' },
+        { status: 410 },
+      )
+    }
+    if (!verifyPassword(password, found.passwordHash)) {
+      return NextResponse.json(
+        { error: 'Passwort stimmt nicht.' },
+        { status: 401 },
+      )
+    }
+    const res = NextResponse.json({ ok: true })
+    if (found.passwordHash) {
+      res.cookies.set(
+        albumCookie.name(found.id),
+        albumCookie.value(found),
+        albumCookie.options,
+      )
+    }
+    return res
   }
 
-  const password = typeof body.password === 'string' ? body.password : ''
-  if (!verifyPassword(password, album.passwordHash)) {
-    return NextResponse.json({ error: 'Passwort stimmt nicht.' }, { status: 401 })
+  const pkg = db.packages.find((entry) => entry.shareToken === params.token)
+  if (!pkg) {
+    return NextResponse.json(
+      { error: 'Dieser Link ist ungültig.' },
+      { status: 404 },
+    )
+  }
+  if (isExpired(pkg)) {
+    return NextResponse.json(
+      { error: 'Dieser Link ist abgelaufen.' },
+      { status: 410 },
+    )
+  }
+  if (!verifyPassword(password, pkg.passwordHash)) {
+    return NextResponse.json(
+      { error: 'Passwort stimmt nicht.' },
+      { status: 401 },
+    )
   }
 
   const res = NextResponse.json({ ok: true })
-  if (album.passwordHash) {
+  if (pkg.passwordHash) {
     res.cookies.set(
-      albumCookie.name(album.id),
-      albumCookie.value(album),
-      albumCookie.options,
+      packageCookie.name(pkg.id),
+      packageCookie.value(pkg),
+      packageCookie.options,
     )
   }
   return res

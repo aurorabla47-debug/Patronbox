@@ -6,11 +6,12 @@ import { findAlbumByToken, isExpired, sortByCategory } from '@/lib/db'
 import { demoPassword } from '@/lib/demo'
 import { mediaUrl } from '@/lib/media'
 import { isDemo, loadDb } from '@/lib/store'
+import { resolveTip } from '@/lib/tip'
 import type { PublicItem } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
-const CREATOR = process.env.CREATOR_NAME || 'Patronbox'
+const CREATOR = process.env.CREATOR_NAME || 'toooons'
 
 export default async function SharePage({
   params,
@@ -91,6 +92,7 @@ export default async function SharePage({
         items={items}
         allowDownload={album.allowDownload}
         expiresAt={album.expiresAt}
+        tipBase={album.tipEnabled ? resolveTip(db.settings.tipUrl) : null}
       />
     </main>
   )

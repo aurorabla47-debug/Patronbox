@@ -1,8 +1,11 @@
 import Link from 'next/link'
+import CorsSetup from '@/components/CorsSetup'
 import LoginScreen from '@/components/LoginScreen'
 import Notice from '@/components/Notice'
+import SetupCheck from '@/components/SetupCheck'
+import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
-import { bucketName } from '@/lib/r2'
+import { bucketName, storageConfigured } from '@/lib/r2'
 import { isDemo } from '@/lib/store'
 
 export const dynamic = 'force-dynamic'
@@ -12,10 +15,7 @@ export default function SetupPage() {
     return (
       <main className="shell shell-narrow">
         <div className="topbar">
-          <span className="brand">
-            <span className="brand-dot" />
-            Patronbox
-          </span>
+          <Wordmark />
         </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
@@ -26,13 +26,15 @@ export default function SetupPage() {
     <main className="shell shell-narrow">
       <div className="topbar">
         <Link className="brand" href="/">
-          <span className="brand-dot" />
-          Patronbox
+          <Wordmark />
         </Link>
         <Link className="btn-link" href="/">
           Zurück zu den Alben
         </Link>
       </div>
+
+      <CorsSetup configured={storageConfigured()} />
+      <SetupCheck />
 
       <Notice title="Zwei Werte zum Verbinden" tone="warn">
         <p className="lede">

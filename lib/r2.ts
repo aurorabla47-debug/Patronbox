@@ -1,4 +1,5 @@
 import { AwsClient } from 'aws4fetch'
+import { createHash } from 'crypto'
 
 export class StorageNotConfigured extends Error {
   constructor() {
@@ -82,9 +83,16 @@ export async function presignPut(key: string): Promise<string> {
   return signed.url
 }
 
+const REQUEST_TIMEOUT = 6_000
+
+/** Ohne Zeitlimit kann eine hängende Verbindung alles blockieren. */
+function timeout(): AbortSignal {
+  return AbortSignal.timeout(REQUEST_TIMEOUT)
+}
+
 export async function getObject(key: string): Promise<Response> {
   const { client } = config()
-  return client.fetch(objectUrl(key), { method: 'GET' })
+  return client.fetch(objectUrl(key), { method: 'GET', signal: timeout() })
 }
 
 export async function putObject(
@@ -93,20 +101,82 @@ export async function putObject(
   contentType = 'application/json',
 ): Promise<void> {
   const { client } = config()
-  const res = await client.fetch(objectUrl(key), {
-    method: 'PUT',
-    body,
-    headers: { 'content-type': contentType },
-  })
-  if (!res.ok) {
-    throw new Error(`put-failed:${res.status}:${await res.text()}`)
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await client.fetch(objectUrl(key), {
+        method: 'PUT',
+        body,
+        headers: { 'content-type': contentType },
+        signal: timeout(),
+      })
+      if (res.ok) return
+      const text = (await res.text()).slice(0, 200)
+      lastError = new Error(`put-failed:${res.status}:${text}`)
+      if (res.status < 500) break
+    } catch (error) {
+      lastError = error
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error('put-failed')
 }
 
 export async function deleteObject(key: string): Promise<void> {
   const { client } = config()
-  const res = await client.fetch(objectUrl(key), { method: 'DELETE' })
+  const res = await client.fetch(objectUrl(key), {
+    method: 'DELETE',
+    signal: timeout(),
+  })
   if (!res.ok && res.status !== 404) {
     throw new Error(`delete-failed:${res.status}`)
   }
+}
+
+
+const CORS_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <CORSRule>
+    <AllowedOrigin>*</AllowedOrigin>
+    <AllowedMethod>GET</AllowedMethod>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>*</AllowedHeader>
+    <ExposeHeader>ETag</ExposeHeader>
+    <MaxAgeSeconds>3600</MaxAgeSeconds>
+  </CORSRule>
+</CORSConfiguration>`
+
+/**
+ * Setzt die CORS-Regel direkt am Bucket. Ohne sie blockiert der Browser den
+ * Upload („Netzwerkfehler“), weil die signierte Adresse auf einer anderen
+ * Domain liegt.
+ */
+export async function setBucketCors(): Promise<void> {
+  const { client, accountId: account, bucket } = config()
+  const md5 = createHash('md5').update(CORS_XML).digest('base64')
+  const res = await client.fetch(
+    `https://${account}.r2.cloudflarestorage.com/${bucket}?cors`,
+    {
+      method: 'PUT',
+      body: CORS_XML,
+      headers: {
+        'content-type': 'application/xml',
+        'content-md5': md5,
+      },
+    },
+  )
+  if (!res.ok) {
+    throw new Error(`cors-${res.status}:${(await res.text()).slice(0, 200)}`)
+  }
+}
+
+/** Zeigt die Regel, die am Bucket gerade gilt (zur Kontrolle). */
+export async function getBucketCors(): Promise<string> {
+  const { client, accountId: account, bucket } = config()
+  const res = await client.fetch(
+    `https://${account}.r2.cloudflarestorage.com/${bucket}?cors`,
+    { method: 'GET' },
+  )
+  const text = await res.text()
+  if (!res.ok) throw new Error(`cors-lesen-${res.status}:${text.slice(0, 200)}`)
+  return text
 }

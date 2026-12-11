@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { copyText, shareLink } from '@/lib/clipboard'
 import { formatDate } from '@/lib/format'
+import { apiError, readApi } from '@/lib/response'
 import type { AlbumSummary } from '@/lib/types'
 
 export default function DashboardClient({
@@ -25,6 +26,7 @@ export default function DashboardClient({
   const [form, setForm] = useState({
     title: '',
     description: '',
+    tier: '',
     password: '',
     allowDownload: false,
   })
@@ -43,15 +45,12 @@ export default function DashboardClient({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(form),
       })
-      const data = (await res.json().catch(() => ({}))) as {
-        id?: string
-        error?: string
-      }
-      if (!res.ok || !data.id) {
-        setError(data.error ?? 'Album konnte nicht angelegt werden.')
+      const answer = await readApi<{ id?: string; error?: string }>(res)
+      if (!answer.ok || !answer.data?.id) {
+        setError(apiError(answer, 'Album konnte nicht angelegt werden.'))
         return
       }
-      router.push(`/a/${data.id}`)
+      router.push(`/a/${answer.data.id}`)
     } catch {
       setError('Keine Verbindung. Bitte noch einmal versuchen.')
     } finally {
@@ -115,6 +114,19 @@ export default function DashboardClient({
                 }
                 placeholder="Shooting im Oktober"
                 required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="tier">Stufe (optional)</label>
+              <input
+                id="tier"
+                className="input"
+                value={form.tier}
+                onChange={(event) =>
+                  setForm({ ...form, tier: event.target.value })
+                }
+                placeholder="z. B. Gold"
+                maxLength={30}
               />
             </div>
             <div className="field">
@@ -198,6 +210,9 @@ export default function DashboardClient({
                     {album.title}
                   </Link>
                   <div className="hero-meta" style={{ marginTop: 0 }}>
+                    {album.tier ? (
+                      <span className="badge badge-accent">Stufe {album.tier}</span>
+                    ) : null}
                     <span className="badge">
                       {album.count} {album.count === 1 ? 'Datei' : 'Dateien'}
                     </span>

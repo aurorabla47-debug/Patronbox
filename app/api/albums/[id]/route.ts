@@ -44,6 +44,10 @@ export async function PATCH(
     if (typeof body.description === 'string') {
       album.description = body.description.trim().slice(0, 600)
     }
+    if (body.tier === null || typeof body.tier === 'string') {
+      const tier = typeof body.tier === 'string' ? body.tier.trim().slice(0, 30) : ''
+      album.tier = tier || null
+    }
     if (body.clearPassword === true) {
       album.passwordHash = null
     } else if (newPassword) {
@@ -57,6 +61,9 @@ export async function PATCH(
     }
     if (typeof body.allowDownload === 'boolean') {
       album.allowDownload = body.allowDownload
+    }
+    if (typeof body.tipEnabled === 'boolean') {
+      album.tipEnabled = body.tipEnabled
     }
     if (body.regenerateToken === true) {
       album.shareToken = newToken()

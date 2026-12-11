@@ -2,6 +2,9 @@ import Link from 'next/link'
 import DashboardClient from '@/components/DashboardClient'
 import LoginScreen from '@/components/LoginScreen'
 import LogoutButton from '@/components/LogoutButton'
+import PackagesClient from '@/components/PackagesClient'
+import TipSettings from '@/components/TipSettings'
+import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
 import { publicBaseUrl } from '@/lib/base'
 import { mediaUrl } from '@/lib/media'
@@ -15,10 +18,7 @@ export default async function HomePage() {
     return (
       <main className="shell">
         <div className="topbar">
-          <span className="brand">
-            <span className="brand-dot" />
-            Patronbox
-          </span>
+          <Wordmark />
         </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
@@ -26,6 +26,7 @@ export default async function HomePage() {
   }
 
   const demo = isDemo()
+  const baseUrl = publicBaseUrl()
   const db = await loadDb()
   const albums = [...db.albums].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
@@ -44,6 +45,7 @@ export default async function HomePage() {
         id: album.id,
         title: album.title,
         description: album.description,
+        tier: album.tier,
         count: album.items.length,
         coverUrl,
         shareToken: album.shareToken,
@@ -58,10 +60,7 @@ export default async function HomePage() {
   return (
     <main className="shell">
       <div className="topbar">
-        <span className="brand">
-          <span className="brand-dot" />
-          Patronbox
-        </span>
+        <Wordmark />
         <LogoutButton />
       </div>
 
@@ -84,11 +83,25 @@ export default async function HomePage() {
         </div>
       ) : null}
 
-      <DashboardClient
-        albums={summaries}
-        baseUrl={publicBaseUrl()}
+      <TipSettings tipUrl={db.settings.tipUrl} demo={demo} />
+
+      <PackagesClient
+        packages={db.packages.map((pkg) => ({
+          id: pkg.id,
+          name: pkg.name,
+          tier: pkg.tier,
+          count: pkg.albumIds.length,
+          shareToken: pkg.shareToken,
+          hasPassword: Boolean(pkg.passwordHash),
+          expiresAt: pkg.expiresAt,
+          albumIds: pkg.albumIds,
+        }))}
+        albums={albums.map((album) => ({ id: album.id, title: album.title }))}
+        baseUrl={baseUrl}
         demo={demo}
       />
+
+      <DashboardClient albums={summaries} baseUrl={baseUrl} demo={demo} />
     </main>
   )
 }

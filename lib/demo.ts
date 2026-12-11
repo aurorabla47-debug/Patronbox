@@ -48,11 +48,13 @@ export function demoDb(): Db {
       title: 'Shooting im Herbst',
       description:
         'Die Auswahl aus dem Oktober-Shooting. Danke, dass ihr das möglich macht – hier sind die Bilder in voller Auflösung.',
+      tier: 'Gold',
       createdAt: day(-14),
       shareToken: 'Hk8vQ2mR7tYzLp4BsWnA9dxE',
       passwordHash: null,
       expiresAt: day(16),
       allowDownload: true,
+      tipEnabled: true,
       categories: [
         { id: 'demo-cat-portraits', name: 'Portraits' },
         { id: 'demo-cat-landschaft', name: 'Landschaft' },
@@ -114,11 +116,13 @@ export function demoDb(): Db {
       title: 'Studio – Rohschnitt',
       description:
         'Der erste Schnitt vom Drehtag, nur für euch. Bitte noch nicht weiterschicken, das ist eine Rohfassung.',
+      tier: 'Silber',
       createdAt: day(-6),
       shareToken: 'Pq4Tn8JmR2vYbLz7KsWa3fhC',
       passwordHash: hashPassword(DEMO_PASSWORD),
       expiresAt: day(30),
       allowDownload: false,
+      tipEnabled: true,
       categories: [{ id: 'demo-cat-set', name: 'Hinter den Kulissen' }],
       items: [
         {
@@ -154,11 +158,13 @@ export function demoDb(): Db {
       title: 'Adventskalender',
       description:
         'Hinter jedem Türchen ein Bild. Der Link war bis kurz nach Weihnachten gültig.',
+      tier: null,
       createdAt: day(-40),
       shareToken: 'Zx9Rm3KtV7pQbLn4YwHs2daF',
       passwordHash: null,
       expiresAt: day(-3),
       allowDownload: true,
+      tipEnabled: false,
       categories: [],
       items: [
         image('demo-a1', 'Türchen 1.jpg', 222_000, '04.jpg', day(-40)),
@@ -167,7 +173,24 @@ export function demoDb(): Db {
     },
   ]
 
-  cache = { version: 1, updatedAt: day(0), albums }
+  cache = {
+    version: 1,
+    updatedAt: day(0),
+    settings: { tipUrl: null },
+    albums,
+    packages: [
+      {
+        id: 'demo-paket-gold',
+        name: 'Gold – alle Alben',
+        tier: 'Gold',
+        createdAt: day(-14),
+        shareToken: 'Dm3nP9kLx4QbWs7YtRv2fHa',
+        passwordHash: null,
+        expiresAt: day(16),
+        albumIds: ['demo-herbst', 'demo-studio'],
+      },
+    ],
+  }
   return cache
 }
 

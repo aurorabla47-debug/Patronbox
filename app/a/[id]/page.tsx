@@ -3,10 +3,12 @@ import AlbumEditorClient from '@/components/AlbumEditorClient'
 import LoginScreen from '@/components/LoginScreen'
 import LogoutButton from '@/components/LogoutButton'
 import Notice from '@/components/Notice'
+import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
 import { publicBaseUrl } from '@/lib/base'
 import { mediaUrl } from '@/lib/media'
 import { isDemo, loadDb } from '@/lib/store'
+import { resolveTip } from '@/lib/tip'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,10 +21,7 @@ export default async function AlbumPage({
     return (
       <main className="shell shell-narrow">
         <div className="topbar">
-          <span className="brand">
-            <span className="brand-dot" />
-            Patronbox
-          </span>
+          <Wordmark />
         </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
@@ -37,10 +36,7 @@ export default async function AlbumPage({
     return (
       <main className="shell shell-narrow">
         <div className="topbar">
-          <span className="brand">
-            <span className="brand-dot" />
-            Patronbox
-          </span>
+          <Wordmark />
           <Link className="btn-link" href="/">
             Alle Alben
           </Link>
@@ -74,8 +70,7 @@ export default async function AlbumPage({
     <main className="shell">
       <div className="topbar">
         <Link className="brand" href="/">
-          <span className="brand-dot" />
-          Patronbox
+          <Wordmark />
         </Link>
         <div className="row">
           <Link className="btn-link" href="/">
@@ -89,14 +84,17 @@ export default async function AlbumPage({
           id: album.id,
           title: album.title,
           description: album.description,
+          tier: album.tier,
           shareToken: album.shareToken,
           hasPassword: Boolean(album.passwordHash),
           expiresAt: album.expiresAt,
           allowDownload: album.allowDownload,
+          tipEnabled: album.tipEnabled,
           categories: album.categories,
         }}
         items={items}
         baseUrl={publicBaseUrl()}
+        tipReady={Boolean(resolveTip(db.settings.tipUrl))}
         demo={demo}
       />
     </main>

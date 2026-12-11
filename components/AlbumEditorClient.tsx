@@ -4,18 +4,27 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent } from 'react'
-import { copyText, randomId, shareLink } from '@/lib/clipboard'
+import {
+  copyText,
+  randomId,
+  shareHost,
+  shareLink,
+  shareTokenLabel,
+} from '@/lib/clipboard'
 import { formatBytes, formatDate } from '@/lib/format'
+import { apiError, readApi } from '@/lib/response'
 import type { Category } from '@/lib/types'
 
 type EditorAlbum = {
   id: string
   title: string
   description: string
+  tier: string | null
   shareToken: string
   hasPassword: boolean
   expiresAt: string | null
   allowDownload: boolean
+  tipEnabled: boolean
   categories: Category[]
 }
 
@@ -54,7 +63,12 @@ function uploadWithProgress(
       if (xhr.status >= 200 && xhr.status < 300) resolve()
       else reject(new Error(`Upload fehlgeschlagen (${xhr.status})`))
     }
-    xhr.onerror = () => reject(new Error('Netzwerkfehler beim Upload'))
+    xhr.onerror = () =>
+      reject(
+        new Error(
+          'Netzwerkfehler – der Browser darf nicht direkt zu R2 hochladen. Unter „Speicher einrichten“ auf „CORS setzen“ tippen.',
+        ),
+      )
     xhr.onabort = () => reject(new Error('Upload abgebrochen'))
     xhr.send(file)
   })
@@ -64,11 +78,13 @@ export default function AlbumEditorClient({
   album,
   items,
   baseUrl,
+  tipReady = true,
   demo = false,
 }: {
   album: EditorAlbum
   items: EditorItem[]
   baseUrl: string
+  tipReady?: boolean
   demo?: boolean
 }) {
   const router = useRouter()
@@ -89,7 +105,9 @@ export default function AlbumEditorClient({
 
   const [title, setTitle] = useState(album.title)
   const [description, setDescription] = useState(album.description)
+  const [tier, setTier] = useState(album.tier ?? '')
   const [allowDownload, setAllowDownload] = useState(album.allowDownload)
+  const [tipEnabled, setTipEnabled] = useState(album.tipEnabled)
   const [newPassword, setNewPassword] = useState('')
   const [clearPassword, setClearPassword] = useState(false)
 
@@ -149,36 +167,32 @@ export default function AlbumEditorClient({
             name: job.file.name,
             contentType,
             size: job.file.size,
+            categoryId,
           }),
         })
-        const target = (await presign.json().catch(() => ({}))) as {
+        const answer = await readApi<{
           key?: string
           itemId?: string
           uploadUrl?: string
           error?: string
-        }
-        if (!presign.ok || !target.key || !target.itemId || !target.uploadUrl) {
-          throw new Error(target.error ?? 'Upload konnte nicht vorbereitet werden.')
+        }>(presign)
+        const target = answer.data
+        if (!answer.ok || !target?.key || !target.itemId || !target.uploadUrl) {
+          throw new Error(
+            apiError(answer, 'Upload konnte nicht vorbereitet werden.'),
+          )
         }
 
-        await uploadWithProgress(target.uploadUrl, job.file, (pct) =>
-          patcUpload(job.id, { pct }),
-        )
-
-        const register = await fetch(`/api/albums/${album.id}/items`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            itemId: target.itemId,
-            key: target.key,
-            name: job.file.name,
-            contentType,
-            size: job.file.size,
-            categoryId,
-          }),
-        })
-        if (!register.ok) {
-          throw new Error('Datei hochgeladen, aber nicht eingetragen.')
+        try {
+          await uploadWithProgress(target.uploadUrl, job.file, (pct) =>
+            patcUpload(job.id, { pct }),
+          )
+        } catch (uploadError) {
+          await fetch(
+            `/api/albums/${album.id}/items?item=${target.itemId}`,
+            { method: 'DELETE' },
+          ).catch(() => undefined)
+          throw uploadError
         }
 
         patcUpload(job.id, { status: 'fertig', pct: 100 })
@@ -294,7 +308,9 @@ export default function AlbumEditorClient({
         body: JSON.stringify({
           title,
           description,
+          tier: tier.trim() || null,
           allowDownload,
+          tipEnabled,
           clearPassword,
           newPassword: newPassword || undefined,
         }),
@@ -423,6 +439,9 @@ export default function AlbumEditorClient({
           <span className="badge">
             {album.hasPassword ? 'Passwortgeschützt' : 'Nur über Link'}
           </span>
+          {album.tier ? (
+            <span className="badge badge-accent">Stufe {album.tier}</span>
+          ) : null}
         </div>
       </header>
 
@@ -431,28 +450,53 @@ export default function AlbumEditorClient({
           <span className="section-title">Freigabe</span>
           <span className="hint">Diesen Link bekommen deine Mitglieder</span>
         </div>
-        <div className="share-line">
-          <span>{shareLink(shareToken, baseUrl)}</span>
-          <button className="btn btn-sm" type="button" onClick={copy}>
+        <div className="share-card">
+          <div className="share-link">
+            <span className="share-icon" aria-hidden="true">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.1-2.1a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
+                <path d="M14 10.5a4.5 4.5 0 0 0-6.4 0l-2.1 2.1a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+              </svg>
+            </span>
+            <span className="share-text">
+              <span className="share-domain">{shareHost(baseUrl)}</span>
+              <span className="share-token">/s/{shareTokenLabel(shareToken)}</span>
+            </span>
+          </div>
+          <button
+            className="btn btn-primary btn-sm"
+            type="button"
+            onClick={copy}
+          >
             {copied ? 'Kopiert ✓' : 'Kopieren'}
           </button>
         </div>
-        <div className="row" style={{ marginTop: 8, gap: 18 }}>
+
+        <div className="share-actions">
           <Link
-            className="btn btn-sm btn-ghost"
+            className="share-action"
             href={`/s/${shareToken}`}
             target="_blank"
             rel="noreferrer"
           >
             Vorschau ansehen ↗
           </Link>
+          <span className="share-dot" aria-hidden="true" />
           <button
-            className="btn btn-sm btn-ghost"
+            className="share-action"
             type="button"
             onClick={regenerate}
             disabled={busy || demo}
           >
-            Neuen Link erzeugen
+            Link neu erzeugen
           </button>
         </div>
       </section>
@@ -689,6 +733,17 @@ export default function AlbumEditorClient({
                 placeholder="Ein paar Worte für deine Mitglieder"
               />
             </div>
+            <div className="field">
+              <label htmlFor="album-tier">Stufe (optional)</label>
+              <input
+                id="album-tier"
+                className="input"
+                value={tier}
+                onChange={(event) => setTier(event.target.value)}
+                placeholder="z. B. Gold"
+                maxLength={30}
+              />
+            </div>
           </div>
 
           <div className="divider" />
@@ -740,6 +795,20 @@ export default function AlbumEditorClient({
               />
               Downloads erlauben
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={tipEnabled}
+                onChange={(event) => setTipEnabled(event.target.checked)}
+              />
+              Trinkgeld über PayPal anbieten
+            </label>
+            {tipEnabled && !tipReady ? (
+              <p className="hint">
+                Sichtbar wird es erst, wenn unter API Keys <code>TIP_URL</code>{' '}
+                steht (dein PayPal.Me-Link, z. B. https://paypal.me/toooons).
+              </p>
+            ) : null}
             <div className="extend-row">
               <span className="hint">
                 Gültig bis {formatDate(album.expiresAt)}
