@@ -6,7 +6,8 @@ const PRIVATE_HEADERS = [
 ]
 
 const nextConfig = {
-  output: 'standalone',
+  // standalone braucht es nur für den eigenen Container (Hetzner); Vercel baut selbst.
+  ...(process.env.VERCEL ? {} : { output: 'standalone' }),
   poweredByHeader: false,
   async headers() {
     return [

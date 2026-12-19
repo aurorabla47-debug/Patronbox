@@ -146,3 +146,30 @@ Auf einem kleinen Server dauert `--build` einige Minuten. Wer das nicht will, ba
 das Image per GitHub Actions und lädt es in die GitHub Container Registry
 (`ghcr.io`); auf dem Server genügt dann `docker compose pull` und
 `docker compose up -d`. Nötig ist das nicht.
+
+## Statt eigener Server: Vercel
+
+Vercel baut das Projekt selbst (als Next.js-App, das `Dockerfile` bleibt für
+Hetzner liegen) – Speicher und Datenbank liegen ja in R2, auf dem Server muss
+nichts gesichert werden.
+
+1. Auf [vercel.com/new](https://vercel.com/new) mit GitHub anmelden und
+   `aurorabla47-debug/Patronbox` importieren (bei privaten Repos fragt Vercel
+   nach Zugriff auf das Repository).
+2. Vor dem ersten Deploy unter **Settings → Environment Variables** eintragen:
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `OWNER_PASSWORD`,
+   `SESSION_SECRET` (mit `openssl rand -base64 32` erzeugen), optional
+   `CREATOR_NAME` und `TIP_URL`.
+   `PUBLIC_BASE_URL` auf die Vercel-Adresse setzen (z. B.
+   `https://patronbox.vercel.app`), solange die Freigabe-Links dorthin zeigen
+   sollen; später auf `https://toooons.org` umstellen.
+3. **Deploy**. Danach unter **Settings → Domains** `toooons.org` und
+   `www.toooons.org` hinzufügen und die DNS-Einträge so setzen, wie Vercel sie
+   anzeigt (bei Cloudflare DNS ohne Proxy, also graue Wolke).
+4. `https://toooons.org/einrichten` öffnen und **CORS setzen** drücken.
+
+Zu wissen: Auf Vercel laufen mehrere Instanzen gleichzeitig. Das Schreiben der
+`datenbank.json` ist nur innerhalb einer Instanz nacheinander geregelt, und die
+Bremse gegen Passwort-Durchprobieren liegt im Speicher jeder Instanz. Für eine
+Person, die hochlädt, reicht das; zwei gleichzeitige Uploads in zwei Tabs können
+sich aber überschreiben.
