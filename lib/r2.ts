@@ -1,5 +1,6 @@
 import { AwsClient } from 'aws4fetch'
 import { createHash } from 'crypto'
+import { request as httpsRequest } from 'https'
 
 export class StorageNotConfigured extends Error {
   constructor() {
@@ -90,6 +91,66 @@ function timeout(): AbortSignal {
   return AbortSignal.timeout(REQUEST_TIMEOUT)
 }
 
+/**
+ * Next.js ersetzt im Server `fetch` und schickt einen Rumpf dann als Stream
+ * ohne `Content-Length` – R2 lehnt ein normales PUT darauf mit 411 ab. Darum
+ * wird hier signiert und selbst per https gesendet, mit fester Länge.
+ */
+function sendPut(
+  url: string,
+  body: string,
+  headers: Record<string, string>,
+): Promise<{ ok: boolean; status: number; text: string }> {
+  return config()
+    .client.sign(url, {
+      method: 'PUT',
+      body,
+      headers: {
+        ...headers,
+        'content-length': String(Buffer.byteLength(body)),
+      },
+    })
+    .then(
+      (signed) =>
+        new Promise((resolve, reject) => {
+          const signedHeaders: Record<string, string> = {}
+          signed.headers.forEach((value, key) => {
+            signedHeaders[key] = value
+          })
+          const target = new URL(signed.url)
+          const req = httpsRequest(
+            {
+              hostname: target.hostname,
+              path: `${target.pathname}${target.search}`,
+              method: 'PUT',
+              headers: signedHeaders,
+            },
+            (res) => {
+              let text = ''
+              res.setEncoding('utf8')
+              res.on('data', (chunk: string) => {
+                text += chunk
+              })
+              res.on('end', () => {
+                const status = res.statusCode ?? 0
+                resolve({ ok: status >= 200 && status < 300, status, text })
+              })
+            },
+          )
+          const timer = setTimeout(
+            () => req.destroy(new Error('timeout')),
+            REQUEST_TIMEOUT,
+          )
+          req.on('error', (error) => {
+            clearTimeout(timer)
+            reject(error)
+          })
+          req.on('close', () => clearTimeout(timer))
+          req.end(body)
+        }),
+    )
+}
+
 export async function getObject(key: string): Promise<Response> {
   const { client } = config()
   return client.fetch(objectUrl(key), { method: 'GET', signal: timeout() })
@@ -100,19 +161,14 @@ export async function putObject(
   body: string,
   contentType = 'application/json',
 ): Promise<void> {
-  const { client } = config()
   let lastError: unknown = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const res = await client.fetch(objectUrl(key), {
-        method: 'PUT',
-        body,
-        headers: { 'content-type': contentType },
-        signal: timeout(),
+      const res = await sendPut(objectUrl(key), body, {
+        'content-type': contentType,
       })
       if (res.ok) return
-      const text = (await res.text()).slice(0, 200)
-      lastError = new Error(`put-failed:${res.status}:${text}`)
+      lastError = new Error(`put-failed:${res.status}:${res.text.slice(0, 200)}`)
       if (res.status < 500) break
     } catch (error) {
       lastError = error
@@ -151,21 +207,18 @@ const CORS_XML = `<?xml version="1.0" encoding="UTF-8"?>
  * Domain liegt.
  */
 export async function setBucketCors(): Promise<void> {
-  const { client, accountId: account, bucket } = config()
+  const { accountId: account, bucket } = config()
   const md5 = createHash('md5').update(CORS_XML).digest('base64')
-  const res = await client.fetch(
+  const res = await sendPut(
     `https://${account}.r2.cloudflarestorage.com/${bucket}?cors`,
+    CORS_XML,
     {
-      method: 'PUT',
-      body: CORS_XML,
-      headers: {
-        'content-type': 'application/xml',
-        'content-md5': md5,
-      },
+      'content-type': 'application/xml',
+      'content-md5': md5,
     },
   )
   if (!res.ok) {
-    throw new Error(`cors-${res.status}:${(await res.text()).slice(0, 200)}`)
+    throw new Error(`cors-${res.status}:${res.text.slice(0, 200)}`)
   }
 }
 
