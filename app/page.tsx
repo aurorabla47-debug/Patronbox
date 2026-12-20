@@ -4,7 +4,6 @@ import LoginScreen from '@/components/LoginScreen'
 import LogoutButton from '@/components/LogoutButton'
 import PackagesClient from '@/components/PackagesClient'
 import TipSettings from '@/components/TipSettings'
-import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
 import { publicBaseUrl } from '@/lib/base'
 import { mediaUrl } from '@/lib/media'
@@ -17,9 +16,6 @@ export default async function HomePage() {
   if (!isOwner()) {
     return (
       <main className="shell">
-        <div className="topbar">
-          <Wordmark />
-        </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
     )
@@ -60,7 +56,6 @@ export default async function HomePage() {
   return (
     <main className="shell">
       <div className="topbar">
-        <Wordmark />
         <LogoutButton />
       </div>
 

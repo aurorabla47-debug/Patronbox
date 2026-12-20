@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import Wordmark from '@/components/Wordmark'
 
 export default function LoginScreen({ fallback }: { fallback: boolean }) {
   const router = useRouter()
@@ -39,9 +38,7 @@ export default function LoginScreen({ fallback }: { fallback: boolean }) {
     <div className="center-card">
       <div className="lock-mark">✦</div>
       <div>
-        <h1>
-          <Wordmark size={30} />
-        </h1>
+        <h1>toooons</h1>
         <p className="lede" style={{ marginTop: 10 }}>
           Bilder und Videos für deine zahlenden Mitglieder.
         </p>

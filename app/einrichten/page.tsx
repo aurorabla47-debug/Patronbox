@@ -3,7 +3,6 @@ import CorsSetup from '@/components/CorsSetup'
 import LoginScreen from '@/components/LoginScreen'
 import Notice from '@/components/Notice'
 import SetupCheck from '@/components/SetupCheck'
-import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
 import { bucketName, storageConfigured } from '@/lib/r2'
 import { isDemo } from '@/lib/store'
@@ -14,9 +13,6 @@ export default function SetupPage() {
   if (!isOwner()) {
     return (
       <main className="shell shell-narrow">
-        <div className="topbar">
-          <Wordmark />
-        </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
     )
@@ -25,9 +21,6 @@ export default function SetupPage() {
   return (
     <main className="shell shell-narrow">
       <div className="topbar">
-        <Link className="brand" href="/">
-          <Wordmark />
-        </Link>
         <Link className="btn-link" href="/">
           Zurück zu den Alben
         </Link>

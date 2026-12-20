@@ -3,7 +3,6 @@ import AlbumEditorClient from '@/components/AlbumEditorClient'
 import LoginScreen from '@/components/LoginScreen'
 import LogoutButton from '@/components/LogoutButton'
 import Notice from '@/components/Notice'
-import Wordmark from '@/components/Wordmark'
 import { isOwner, usesFallbackPassword } from '@/lib/auth'
 import { publicBaseUrl } from '@/lib/base'
 import { mediaUrl } from '@/lib/media'
@@ -20,9 +19,6 @@ export default async function AlbumPage({
   if (!isOwner()) {
     return (
       <main className="shell shell-narrow">
-        <div className="topbar">
-          <Wordmark />
-        </div>
         <LoginScreen fallback={usesFallbackPassword()} />
       </main>
     )
@@ -36,7 +32,6 @@ export default async function AlbumPage({
     return (
       <main className="shell shell-narrow">
         <div className="topbar">
-          <Wordmark />
           <Link className="btn-link" href="/">
             Alle Alben
           </Link>
@@ -69,9 +64,6 @@ export default async function AlbumPage({
   return (
     <main className="shell">
       <div className="topbar">
-        <Link className="brand" href="/">
-          <Wordmark />
-        </Link>
         <div className="row">
           <Link className="btn-link" href="/">
             Alle Alben

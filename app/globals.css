@@ -70,7 +70,7 @@ p {
 .topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   padding: 14px 0 30px;
 }
@@ -1432,38 +1432,6 @@ p {
   .album-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
-
-
-/* Wortmarke */
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  font-family: var(--sans);
-  font-weight: 600;
-  letter-spacing: -0.055em;
-  line-height: 1;
-  color: var(--ink);
-  text-transform: lowercase;
-  white-space: nowrap;
-}
-
-.wordmark-mark {
-  flex: none;
-  width: 0.32em;
-  height: 0.32em;
-  border-radius: 50%;
-  background: var(--ink);
-  margin-top: 0.04em;
-}
-
-.wordmark-rings {
-  letter-spacing: -0.02em;
-}
-
-h1 .wordmark {
-  letter-spacing: -0.055em;
 }
 
 
